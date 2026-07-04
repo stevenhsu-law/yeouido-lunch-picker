@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>여의도역 점심 뽑기</title>
+<style>
+  :root {
+    --bg: #f5f3ee;
+    --card: #ffffff;
+    --accent: #d94f2b;
+    --accent-dark: #b23e1f;
+    --text: #2b2b2b;
+    --muted: #8a8580;
+    --border: #e6e1d8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 80px;
+  }
+  .wrap { width: 100%; max-width: 480px; }
+  h1 { font-size: 22px; margin-bottom: 4px; text-align: center; }
+  .subtitle { text-align: center; color: var(--muted); font-size: 13px; margin-bottom: 28px; line-height: 1.6; }
+
+  .pick-btn {
+    display: block;
+    width: 100%;
+    padding: 18px;
+    font-size: 18px;
+    font-weight: 700;
+    color: #fff;
+    background: var(--accent);
+    border: none;
+    border-radius: 14px;
+    cursor: pointer;
+    transition: background 0.15s ease, transform 0.1s ease;
+  }
+  .pick-btn:active { transform: scale(0.98); }
+  .pick-btn:hover { background: var(--accent-dark); }
+  .pick-btn:disabled { background: #c8c2b8; cursor: not-allowed; }
+
+  .options-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 16px;
+    padding: 10px 4px;
+    font-size: 14px;
+  }
+  .switch {
+    position: relative;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; cursor: pointer; inset: 0;
+    background: #ccc4b6; border-radius: 24px; transition: 0.2s;
+  }
+  .slider::before {
+    content: ""; position: absolute; height: 18px; width: 18px;
+    left: 3px; bottom: 3px; background: white; border-radius: 50%; transition: 0.2s;
+  }
+  input:checked + .slider { background: var(--accent); }
+  input:checked + .slider::before { transform: translateX(20px); }
+
+  .reset-link {
+    background: none; border: none; color: var(--muted);
+    font-size: 13px; text-decoration: underline; cursor: pointer; padding: 4px;
+  }
+
+  #result-area { margin-top: 24px; min-height: 20px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+    animation: pop 0.25s ease;
+  }
+  @keyframes pop {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .card .badge {
+    display: inline-block;
+    font-size: 12px;
+    color: var(--accent);
+    background: #fbe9e3;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .card h2 { margin: 0 0 2px; font-size: 21px; }
+  .card .en-name { color: var(--muted); font-size: 13px; margin-bottom: 12px; }
+  .card .row { display: flex; justify-content: space-between; font-size: 14px; padding: 6px 0; border-top: 1px dashed var(--border); }
+  .card .row:first-of-type { border-top: none; }
+  .card .row .label { color: var(--muted); }
+  .card .rating-src { font-size: 11px; color: var(--muted); }
+
+  .map-btn {
+    display: block;
+    text-align: center;
+    margin-top: 16px;
+    padding: 12px;
+    border-radius: 10px;
+    background: #03c75a;
+    color: #fff;
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .map-btn:hover { background: #02b350; }
+
+  .empty-hint {
+    text-align: center; color: var(--muted); font-size: 14px;
+    padding: 30px 10px; border: 1px dashed var(--border); border-radius: 14px;
+  }
+
+  .list-section { margin-top: 36px; }
+  .list-section h3 { font-size: 14px; color: var(--muted); margin-bottom: 10px; font-weight: 600; }
+  .list-item {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 12px 14px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; margin-bottom: 8px; font-size: 14px;
+  }
+  .list-item.picked { opacity: 0.4; }
+  .list-item .name { font-weight: 600; }
+  .list-item .meta { color: var(--muted); font-size: 12px; }
+  .list-item .check { color: var(--accent); font-weight: 700; font-size: 12px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🍜 여의도역 점심 뽑기</h1>
+  <p class="subtitle">여의도역 100m 이내(IFC몰 · 4번출구 신송센터빌딩) · 평점 3.5★ 이상 · 정오(12시) 영업 매장 중에서<br>랜덤으로 오늘의 점심을 골라드려요</p>
+
+  <button class="pick-btn" id="pickBtn">랜덤 뽑기</button>
+
+  <div class="options-row">
+    <span>뽑았던 곳 제외하기</span>
+    <label class="switch">
+      <input type="checkbox" id="excludeToggle" checked>
+      <span class="slider"></span>
+    </label>
+  </div>
+  <div class="options-row" style="justify-content:flex-end; margin-top:-4px;">
+    <button class="reset-link" id="resetBtn">뽑은 기록 초기화</button>
+  </div>
+
+  <div id="result-area"></div>
+
+  <div class="list-section">
+    <h3>전체 후보 (<span id="countLabel"></span>)</h3>
+    <div id="listArea"></div>
+  </div>
+</div>
+
+<script>
+  const restaurants = [
+    {
+      name: "차알",
+      en: "Cha-al",
+      cuisine: "퓨전 중식 (마라탕면·딤섬)",
+      floor: "IFC몰 L3층",
+      hours: "11:00 – 22:00",
+      rating: 4.0,
+      ratingSource: "Google",
+      price: "1~2만원대",
+      naverUrl: "https://map.naver.com/p/search/차알 여의도IFC몰"
+    },
+    {
+      name: "퍼틴",
+      en: "Pho Tin",
+      cuisine: "베트남 쌀국수",
+      floor: "IFC몰 L3층",
+      hours: "10:00 – 22:00",
+      rating: 4.0,
+      ratingSource: "Google",
+      price: "1.5만원대",
+      naverUrl: "https://map.naver.com/p/search/퍼틴 여의도IFC몰"
+    },
+    {
+      name: "시마스시",
+      en: "Shima Sushi",
+      cuisine: "일식 · 스시",
+      floor: "IFC몰 L3층",
+      hours: "11:20 – 22:00",
+      rating: 4.5,
+      ratingSource: "Google",
+      price: "2~3만원대",
+      naverUrl: "https://map.naver.com/p/search/시마스시 여의도IFC몰"
+    },
+    {
+      name: "아그라",
+      en: "Agra",
+      cuisine: "인도 커리",
+      floor: "IFC몰 L1층",
+      hours: "11:00 – 22:00",
+      rating: 4.5,
+      ratingSource: "Google",
+      price: "2.5만원대",
+      naverUrl: "https://map.naver.com/p/search/아그라 여의도IFC몰"
+    },
+    {
+      name: "점보씨푸드",
+      en: "Jumbo Seafood",
+      cuisine: "싱가포르식 · 칠리크랩",
+      floor: "IFC몰 L3층",
+      hours: "11:00 – 22:00 (15-17시 브레이크타임)",
+      rating: 4.2,
+      ratingSource: "DiningCode",
+      price: "3만원대",
+      naverUrl: "https://map.naver.com/p/search/점보씨푸드 여의도IFC몰"
+    },
+    {
+      name: "훠궈야",
+      en: "Hwogwoya",
+      cuisine: "중식 훠궈",
+      floor: "IFC몰 L3층",
+      hours: "10:30 – 22:00",
+      rating: 4.3,
+      ratingSource: "DiningCode",
+      price: "2~3만원대",
+      naverUrl: "https://map.naver.com/p/search/훠궈야 여의도IFC몰"
+    },
+    {
+      name: "마마된장",
+      en: "Mama Doenjang",
+      cuisine: "한식 · 된장찌개",
+      floor: "IFC몰 L3층",
+      hours: "11:00 – 21:30",
+      rating: 3.8,
+      ratingSource: "DiningCode",
+      price: "1만원대",
+      naverUrl: "https://map.naver.com/p/search/마마된장 여의도IFC몰"
+    },
+    {
+      name: "렐란디",
+      en: "Relandy",
+      cuisine: "샌드위치 · 생과일주스",
+      floor: "신송센터빌딩 B1층 (4번출구 인근)",
+      hours: "평일 8:00 – 20:30 (주말 휴무)",
+      rating: 4.5,
+      ratingSource: "DiningCode",
+      price: "1만원 미만",
+      naverUrl: "https://map.naver.com/p/search/렐란디 여의도"
+    }
+  ];
+
+  const STORAGE_KEY = "yeouido-lunch-picked";
+  const pickBtn = document.getElementById("pickBtn");
+  const excludeToggle = document.getElementById("excludeToggle");
+  const resetBtn = document.getElementById("resetBtn");
+  const resultArea = document.getElementById("result-area");
+  const listArea = document.getElementById("listArea");
+  const countLabel = document.getElementById("countLabel");
+
+  countLabel.textContent = restaurants.length + "곳";
+
+  function getPicked() {
+    try {
+      return JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    } catch (e) {
+      return [];
+    }
+  }
+  function savePicked(arr) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+  }
+
+  function renderCard(r) {
+    resultArea.innerHTML = `
+      <div class="card">
+        <span class="badge">오늘의 점심은 여기!</span>
+        <h2>${r.name}</h2>
+        <div class="en-name">${r.en} · ${r.cuisine}</div>
+        <div class="row"><span class="label">위치</span><span>${r.floor}</span></div>
+        <div class="row"><span class="label">영업시간</span><span>${r.hours}</span></div>
+        <div class="row"><span class="label">평점</span><span>★ ${r.rating.toFixed(1)} <span class="rating-src">(${r.ratingSource})</span></span></div>
+        <div class="row"><span class="label">가격대</span><span>${r.price}</span></div>
+        <a class="map-btn" href="${r.naverUrl}" target="_blank" rel="noopener">네이버 지도에서 보기</a>
+      </div>
+    `;
+  }
+
+  function renderList() {
+    const picked = getPicked();
+    listArea.innerHTML = restaurants.map(r => {
+      const isPicked = picked.includes(r.name);
+      return `
+        <div class="list-item ${isPicked ? "picked" : ""}">
+          <div>
+            <div class="name">${r.name}</div>
+            <div class="meta">${r.cuisine} · ★${r.rating.toFixed(1)} (${r.ratingSource})</div>
+          </div>
+          ${isPicked ? '<span class="check">뽑음 ✓</span>' : ""}
+        </div>
+      `;
+    }).join("");
+  }
+
+  function pick() {
+    const picked = getPicked();
+    const useExclude = excludeToggle.checked;
+    let pool = restaurants;
+
+    if (useExclude) {
+      pool = restaurants.filter(r => !picked.includes(r.name));
+      if (pool.length === 0) {
+        savePicked([]);
+        pool = restaurants;
+        resultArea.innerHTML = `<div class="empty-hint">모든 곳을 다 뽑았어요! 기록을 초기화하고 처음부터 다시 뽑을게요 🔄</div>`;
+        renderList();
+        setTimeout(doPick, 900);
+        return;
+      }
+    }
+    doPick();
+
+    function doPick() {
+      const choice = pool[Math.floor(Math.random() * pool.length)];
+      renderCard(choice);
+      if (useExclude) {
+        const updated = getPicked();
+        if (!updated.includes(choice.name)) {
+          updated.push(choice.name);
+          savePicked(updated);
+        }
+      }
+      renderList();
+    }
+  }
+
+  pickBtn.addEventListener("click", pick);
+  resetBtn.addEventListener("click", () => {
+    savePicked([]);
+    resultArea.innerHTML = "";
+    renderList();
+  });
+
+  renderList();
+</script>
+</body>
+</html>
